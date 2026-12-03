@@ -1,0 +1,238 @@
+---
+title: "Practica Calificada 02_02"
+subtitle: "Chi Cuadrado - Prueba de Bondad de Ajuste"
+author: |
+  **Grupo 02**  
+  Chunga Paitan Grecia Belen  
+  Medina Hernández Lener Edu  
+  Amaro Mendoza Datni Any  
+  Ramos Usquiano Eros Mateo  
+  Laupa Ventura Breysson Jaren
+format: html
+---
+CHI CUADRADO - BONDAD DE AJUSTE
+
+```{r}
+library(here)
+library(rio)
+```
+
+Planteamiento del problema
+
+En una muestra de **120 participantes** se registró el estado nutricional, clasificándolo en tres categorías:
+- Bajo peso
+- Normal
+- Sobrepeso
+
+La institución considera como distribución esperada:
+- **25% Bajo peso**
+- **50% Normal**
+- **25% Sobrepeso**
+
+Se desea determinar si la distribución observada del estado nutricional de los participantes se ajusta a estas proporciones teóricas.
+
+1) Hipótesis
+
+H0: La distribución del estado nutricional se ajusta a 25%, 50%, 25%
+H1: La distribución del estado nutricional **no se ajusta** a esas proporciones.
+
+Importar datos
+
+```{r}
+library(here)
+library(rio)
+library(dplyr)
+datos_chi_0 <- import(here("data", "s07_chi_cuadrado.csv"))
+```
+
+1) str (Estrutura de datos del data frame datos_chi_0)
+
+```{r}
+str(datos_chi_0)
+```
+2) Conversión de CARACTERES a FACTOR (categóricos) usando la función mutate_if()
+
+```{r}
+datos_chi <- datos_chi_0 |> 
+  mutate_if(is.character, as.factor)
+str(datos_chi)
+```
+
+3) Frecuencias Observadas
+
+```{r}
+# Obtener las frecuencias observadas
+
+table(datos_chi$estado_nutricional)
+```
+
+La comparación queda:
+
+| Estado nutricional | Observado (O) | Esperado (E) |
+|--------------------|---------------|--------------|
+| Bajo peso          | 29            | 30           |
+| Normal             | 46            | 60           |
+| Sobrepeso          | 45            | 30           |
+| **Total**          | **120**       | **120**      |
+
+- Fecuencia esperada: 120\* 0.25 = 30, 120\* 0.5= 60, 120\*0.20=30
+
+4) Formula del Chi Cuadrado
+
+Categoria Bajo peso: 1.20
+Categoria Normal: 0.60
+Categoria Sobrepeso: 0
+Suma Final: 1.80
+
+Resumen
+Categoría	      O	      E	    O-E	  (O-E)²	   (O-E)²/E
+Bajo peso	      36	    30	   6	    36	       1.20
+Normal	        54	    60	  -6	    36	       0.60
+Sobrepeso	      30	    30	   0	     0	       0.00
+Total	         120	   120			                 1.80
+La categoría que más contribuye al valor de Chi-cuadrado es Bajo peso, con 1.20
+
+Chi_Cuadrado Calculado: 1.80
+
+5) Grados de libertad
+La fórmula es:
+gl=k-1
+
+Como existen 3 categorías:
+gl=3-1=2
+
+Por tanto:
+Grados de libertad = 2
+
+Para Nivel de Significancia = 0.05 y gl=2, el valor crítico aproximado es:
+
+http://labrad.fisica.edu.uy/docs/tabla_chi_cuadrado.pdf
+
+Chi_Cuadrado Critico = 5.991
+
+6. Regla de decisión
+6.1 Mediante el valor crítico de Chi-cuadrado:
+- Si 1.80 > 5.991, se rechaza H₀.
+- Si 1.80 =< 5.991, no se rechaza H₀.
+
+6.1 Decision mediante el p-valor: (por formula)
+
+p-valor= 0.004517   --> p-valor = 0.004517
+
+- 0.004517 < 0.05: se rechaza H₀.
+- 0.004517 ≥ 0.05: no se rechaza H₀.
+
+# CODIGOS COMPLETOS EN R
+
+1) Instrucción sirve para obtener las frecuencias observadas \(O\) que luego se comparan con las frecuencias esperadas.
+
+```{r}
+# Guardar tabla : 
+
+tabla_ajuste <- table(datos_chi$estado_nutricional)
+
+```
+
+2) Crean un vector llamado observados con las frecuencias observadas de las tres categorías que ya estaban almacenadas en tabla_ajuste.
+
+```{r}
+# Ordenar las categorías
+observados <- c(
+  Bajo_peso = tabla_ajuste["Bajo_peso"],
+  Normal = tabla_ajuste["Normal"],
+  Sobrepeso = tabla_ajuste["Sobrepeso"]
+)
+```
+
+```{r}
+# Mostrar frecuencias observadas
+observados
+```
+3) Crea un vector llamado proporciones que contiene las proporciones teóricas o esperadas para cada categoría.
+
+```{r}
+# Proporciones esperadas
+proporciones <- c(0.25, 0.50, 0.25)
+```
+
+4) Crea un vector llamado proporciones que contiene las proporciones teóricas o esperadas para cada categoría.
+
+```{r}
+# Prueba Chi-cuadrado de bondad de ajuste
+resultado <- chisq.test(
+  x = observados,
+  p = proporciones
+)
+```
+
+```{r}
+# Mostrar resultado
+resultado
+
+```
+
+```{r}
+# Mostrar frecuencias esperadas
+resultado$expected
+```
+
+5) Regla de decisión
+
+p_valor =0.004517 < nivel de significancia = 0.05
+
+por lo tanto:
+
+Se rechaza Ho y se acepta H1
+
+6) Interpretación
+Existe evidencia estadísticamente significativa para afirmar que la distribución observada del estado nutricional no se ajusta a las proporciones teóricas establecidas de:
+- 25% Bajo peso
+- 50% Normal
+- 25% Sobrepeso
+
+7) Conclusión
+Como el p-valor de 0.004517 es menor que el nivel de significancia de 0.05, se rechaza la hipótesis nula. Esto indica que existen diferencias estadísticamente significativas entre las frecuencias observadas y las frecuencias esperadas del estado nutricional de los 120 participantes.
+
+H1: La distribución del estado nutricional **no se ajusta** a esas proporciones
+
+---
+
+# MÉTODOS DE REGRESIÓN
+
+## b. Documentación de la interpretación de los métodos de regresión
+
+La regresión lineal simple nos ayuda a entender y predecir cómo se relacionan dos variables: una independiente ($X$) y una dependiente ($Y$). Su fórmula básica es $Y = \beta_0 + \beta_1 X$, donde $\beta_0$ es el punto de inicio (intercepto) y $\beta_1$ es la pendiente que nos indica cuánto cambia $Y$ cuando $X$ aumenta.
+
+Para interpretar los resultados en R revisamos tres cosas clave:
+- **La pendiente:** Nos dice si la relación entre las variables sube o baja y con qué fuerza.
+- **El p-valor:** Si sale menor a $0.05$, significa que la variable independiente sí afecta de forma real y significativa a la otra variable.
+- **El R-cuadrado ajustado:** Nos indica qué tan bueno es nuestro modelo (qué tanto porcentaje de los datos logra explicar).
+
+
+c. Aplicación práctica de un método de regresión
+
+Para este ejemplo, usaremos una base de datos de prueba que ya trae R llamada `mtcars` para evaluar cómo el peso del auto afecta su rendimiento.
+
+1) **Planteamiento de hipótesis:**
+- **H0:** El peso del auto no afecta el consumo de combustible.
+- **H1:** El peso del auto sí afecta el consumo de combustible.
+
+2) **Ejecución y resultados en R:**
+
+```{r}
+# Ajustamos el modelo de regresión lineal
+modelo_regresion <- lm(mpg ~ wt, data = mtcars)
+
+# Mostramos los resultados estadísticos
+summary(modelo_regresion)
+
+# Generamos el gráfico
+plot(mtcars$wt, mtcars$mpg,
+     main = "Peso vs Rendimiento del auto",
+     xlab = "Peso (en miles de libras)",
+     ylab = "Millas por galón (MPG)",
+     pch = 19, col = "blue")
+
+# Agregamos la línea de regresión
+abline(modelo_regresion, col = "red", lwd = 2)
+

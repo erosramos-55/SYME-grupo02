@@ -1,0 +1,318 @@
+---
+title: "Análisis de conglomerados en pacientes con hemodiálisis"
+author: "Grupo 2
+  Chunga Paitan Grecia Belen  
+  Medina Hernández Lener Edu  
+  Amaro Mendoza Datni Any  
+  Ramos Usquiano Eros Mateo  
+  Laupa Ventura Breysson Jaren"
+format: html
+editor: visual
+---
+
+# 1. CARGA Y EXPLORACIÓN DE DATOS
+
+En esta sección se realizará la importación y exploración de la base de datos de pacientes en hemodiálisis.
+
+```{r}
+# Importar la base de datos
+datos <- read.csv("s13_hemodialisis.csv")
+
+# Visualizar las primeras filas
+head(datos)
+```
+
+# 2. DESCRIPCIÓN Y EXPLORACIÓN DE LAS VARIABLES
+
+Se realizará un análisis descriptivo de las variables de la base de datos para identificar sus características, distribución y tipos de información. Esto permitirá reconocer las variables disponibles para la posterior aplicación del análisis de conglomerados.
+
+```{r}
+
+# Identificar las dimensiones de la base de datos
+dim(datos)
+
+# Identificar los nombres de las variables
+names(datos)
+
+# Examinar la estructura de las variables
+str(datos)
+```
+
+```{r}
+
+# Resumen estadístico de las variables
+summary(datos)
+```
+
+# 3. PREPARACIÓN DE LOS DATOS PARA EL ANÁLISIS DE CONGLOMERADOS
+
+Para la aplicación del algoritmo K-means se seleccionaron variables numéricas relacionadas con las características demográficas, clínicas y bioquímicas de los pacientes. Se excluyeron las variables identificadoras y categóricas, debido a que el algoritmo requiere datos numéricos para calcular las distancias entre observaciones.
+
+```{r}
+
+# Seleccionar las variables para el análisis
+datos_cluster <- datos[, c(
+  "Edad",
+  "IMC",
+  "Presion_Sistolica",
+  "Hemoglobina",
+  "Albunina",
+  "BUN",
+  "Creatinina",
+  "Potasio",
+  "Fosforo",
+  "Glucosa",
+  "Volumen_Urina"
+)]
+
+# Visualizar las variables seleccionadas
+head(datos_cluster)
+
+# Comprobar la estructura
+str(datos_cluster)
+
+# Obtener un resumen estadístico
+summary(datos_cluster)
+```
+
+# 4. PREPARACIÓN Y ESTANDARIZACIÓN DE LOS DATOS
+
+Antes de aplicar el algoritmo K-means, es necesario preparar las variables seleccionadas. Este procedimiento incluye la revisión de posibles valores inconsistentes y la estandarización de los datos. La estandarización permite que todas las variables tengan una escala comparable, evitando que aquellas con valores numéricos más elevados tengan mayor influencia en la formación de los conglomerados.
+
+## 4.1. Verificación de valores inconsistentes
+
+Se verificaron los valores de las variables seleccionadas para identificar posibles registros inconsistentes que puedan afectar el análisis. Esta revisión es importante para garantizar una adecuada preparación de los datos.
+
+```{r}
+
+# Identificar valores negativos en el volumen urinario
+which(datos_cluster$Volumen_Urina < 0)
+
+# Visualizar los registros identificados
+datos_cluster[datos_cluster$Volumen_Urina < 0, ]
+```
+
+## 4.2. Estandarización de las variables
+
+Se aplicó la función scale() para estandarizar las variables numéricas seleccionadas. Este procedimiento transforma los valores para obtener una media de cero y una desviación estándar de uno, permitiendo que todas las variables tengan la misma importancia en el cálculo de las distancias del algoritmo K-means.
+
+```{r}
+
+# Estandarizar las variables seleccionadas
+datos_estandarizados <- as.data.frame(scale(datos_cluster))
+
+# Visualizar los primeros registros
+head(datos_estandarizados)
+
+# Comprobar las medias
+round(colMeans(datos_estandarizados), 2)
+
+# Comprobar las desviaciones estándar
+round(sapply(datos_estandarizados, sd), 2)
+```
+
+# 5. TRATAMIENTO DEL VALOR INCONSISTENTE
+
+Durante la revisión de los datos se identificó un valor negativo en la variable Volumen_Urina, correspondiente al paciente con identificador 137. Debido a que este valor no es fisiológicamente válido, se reemplazó por la mediana de los valores válidos de dicha variable, conservando el registro del paciente para evitar la pérdida de información.
+
+```{r}
+
+# Reemplazar el valor negativo por la mediana
+mediana_urina <- median(
+  datos_cluster$Volumen_Urina[datos_cluster$Volumen_Urina >= 0]
+)
+
+datos_cluster$Volumen_Urina[
+  datos_cluster$Volumen_Urina < 0
+] <- mediana_urina
+
+# Comprobar la corrección
+summary(datos_cluster$Volumen_Urina)
+
+# Estandarizar nuevamente las variables
+datos_estandarizados <- as.data.frame(scale(datos_cluster))
+
+# Comprobar las medias
+round(colMeans(datos_estandarizados), 2)
+```
+
+# 6. DETERMINACIÓN DEL NÚMERO DE CONGLOMERADOS
+
+Para determinar el número adecuado de conglomerados se utilizó el método del codo. Este método permite evaluar la variación interna de los grupos para diferentes cantidades de conglomerados. Se busca identificar el punto en el que la disminución de dicha variación comienza a ser menos pronunciada, lo que ayuda a seleccionar un número apropiado de grupos.
+
+```{r}
+
+# Establecer una semilla para reproducir los resultados
+set.seed(123)
+
+# Calcular la suma de cuadrados dentro de los grupos
+wss <- sapply(1:10, function(k) {
+  kmeans(datos_estandarizados, centers = k, nstart = 25)$tot.withinss
+})
+
+# Crear el gráfico del método del codo
+plot(1:10, wss,
+     type = "b",
+     pch = 19,
+     frame = FALSE,
+     xlab = "Número de conglomerados (K)",
+     ylab = "Suma de cuadrados dentro de los grupos",
+     main = "Método del codo para determinar K")
+```
+
+# 7. INTERPRETACIÓN DEL MÉTODO DEL CODO
+
+El gráfico obtenido mediante el método del codo permite observar cómo varía la suma de cuadrados dentro de los conglomerados según el número de grupos seleccionados. A partir de esta representación se identifica el punto donde la reducción de la variabilidad comienza a ser menos pronunciada, lo que orienta la elección del número de conglomerados para el modelo K-means.
+
+# 8. VALIDACIÓN DEL NÚMERO DE CONGLOMERADOS
+
+Se utilizó el método de la silueta como criterio complementario para evaluar la calidad de los conglomerados. Este método permite medir qué tan bien se encuentra cada paciente dentro de su grupo y qué tan diferente es de los demás grupos. Los valores más cercanos a 1 indican una mejor agrupación, mientras que los valores cercanos a 0 representan pacientes ubicados entre dos conglomerados.
+
+```{r}
+
+# Cargar el paquete para calcular la silueta
+library(cluster)
+
+# Calcular la distancia entre los pacientes
+distancias <- dist(datos_estandarizados)
+
+# Evaluar diferentes números de conglomerados
+siluetas <- sapply(2:6, function(k) {
+  set.seed(123)
+  modelo <- kmeans(datos_estandarizados,
+                   centers = k,
+                   nstart = 25)
+  
+  sil <- silhouette(modelo$cluster, distancias)
+  mean(sil[, 3])
+})
+
+# Mostrar los resultados
+resultados_silueta <- data.frame(
+  Conglomerados = 2:6,
+  Silueta_promedio = siluetas
+)
+
+round(resultados_silueta, 3)
+
+# Graficar los resultados
+plot(2:6, siluetas,
+     type = "b",
+     pch = 19,
+     xlab = "Número de conglomerados (K)",
+     ylab = "Silueta promedio",
+     main = "Evaluación del método de la silueta")
+```
+
+# 9. APLICACIÓN DEL ALGORITMO K-MEANS
+
+Se aplicó el algoritmo K-means utilizando dos conglomerados, de acuerdo con los resultados obtenidos mediante el método de la silueta. El modelo agrupa a los pacientes según la similitud de sus características clínicas y bioquímicas, permitiendo identificar dos grupos con patrones similares.
+
+```{r}
+
+# Aplicar el modelo K-means con 2 conglomerados
+set.seed(123)
+
+modelo_kmeans <- kmeans(
+  datos_estandarizados,
+  centers = 2,
+  nstart = 25
+)
+
+# Asignar los grupos a cada paciente
+datos_cluster$Conglomerado <- modelo_kmeans$cluster
+
+# Mostrar la cantidad de pacientes por grupo
+table(datos_cluster$Conglomerado)
+
+# Visualizar los resultados del modelo
+modelo_kmeans
+```
+
+# 10. DISTRIBUCIÓN DE LOS PACIENTES POR CONGLOMERADO
+
+## 10.1. Cantidad de pacientes en cada grupo
+
+Después de aplicar el algoritmo K-means, se identificó la distribución de los pacientes en los dos conglomerados establecidos. Este procedimiento permite conocer cuántos pacientes pertenecen a cada grupo y observar cómo se distribuyen las observaciones dentro del modelo.
+
+```{r}
+
+# Calcular la cantidad de pacientes por conglomerado
+frecuencia <- table(datos_cluster$Conglomerado)
+
+# Mostrar la distribución
+frecuencia
+
+# Calcular los porcentajes
+porcentajes <- prop.table(frecuencia) * 100
+
+# Mostrar los porcentajes
+round(porcentajes, 2)
+```
+
+## 10.2. Representación gráfica de los conglomerados
+
+Se elaboró un gráfico de barras para representar la cantidad de pacientes pertenecientes a cada conglomerado, facilitando la comparación de la distribución de los grupos obtenidos.
+
+```{r}
+
+# Gráfico de distribución de los conglomerados
+barplot(frecuencia,
+        main = "Distribución de pacientes por conglomerado",
+        xlab = "Conglomerados",
+        ylab = "Cantidad de pacientes",
+        col = c("skyblue", "lightgreen"))
+```
+
+# 11. CARACTERIZACIÓN DE LOS CONGLOMERADOS
+
+## 11.1. Comparación de las características de los pacientes
+
+Se realizó una comparación de las características clínicas y bioquímicas de los pacientes pertenecientes a cada conglomerado. Para ello, se calcularon los promedios de las variables seleccionadas, con la finalidad de identificar diferencias entre ambos grupos y reconocer sus principales características.
+
+```{r}
+
+
+# Crear la tabla comparativa
+comparacion <- aggregate(
+  . ~ Conglomerado,
+  data = datos_cluster,
+  FUN = mean
+)
+
+# Redondear los resultados
+comparacion[, -1] <- round(comparacion[, -1], 2)
+
+# Mostrar la tabla completa
+print(comparacion, row.names = FALSE)
+```
+
+## 11.2. Interpretación de las características de los conglomerados
+
+El conglomerado 1 se caracteriza por presentar una mayor edad promedio, mayor presión arterial sistólica y niveles más elevados de BUN. Asimismo, presenta menores valores promedio de IMC, hemoglobina y albúmina. Por otro lado, el conglomerado 2 presenta pacientes de menor edad promedio, con mayores valores de IMC, hemoglobina y albúmina, además de menores niveles de presión sistólica y BUN. Estas diferencias permiten identificar dos perfiles de pacientes con características clínicas y bioquímicas distintas.
+
+```{r}
+
+# Mostrar todos los resultados de la comparación
+print(comparacion, row.names = FALSE)
+
+```
+
+```{r}
+
+# Mostrar únicamente las variables restantes
+comparacion[, c(
+  "Conglomerado",
+  "Fosforo",
+  "Glucosa",
+  "Volumen_Urina"
+)]
+```
+
+# 12. CONCLUSIONES
+
+La aplicación del algoritmo K-means permitió identificar dos conglomerados dentro de los 160 pacientes analizados. El primer grupo estuvo conformado por 73 pacientes (45.62 %), mientras que el segundo agrupó a 87 pacientes (54.37 %).
+
+Se identificaron diferencias en las características clínicas y bioquímicas de ambos grupos. El conglomerado 1 presentó mayores promedios de edad, presión sistólica, BUN, creatinina y fósforo, mientras que el conglomerado 2 mostró mayores valores de IMC, hemoglobina, albúmina y volumen urinario.
+
+En conclusión, el análisis de conglomerados permitió reconocer dos perfiles diferenciados de pacientes según sus características clínicas y bioquímicas, demostrando la utilidad del aprendizaje automático no supervisado para explorar patrones en datos de salud.

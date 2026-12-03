@@ -1,0 +1,236 @@
+---
+title: "Imputación de datos mediante MICE"
+author: "Grupo 2
+  Chunga Paitan Grecia Belen  
+  Medina Hernández Lener Edu  
+  Amaro Mendoza Datni Any  
+  Ramos Usquiano Eros Mateo  
+  Laupa Ventura Breysson Jaren"
+format: html
+editor: visual
+---
+
+# A. Aplicación del método de imputación MICE
+
+## 1. Introducción
+
+El presente análisis tiene como finalidad aplicar el método de imputación múltiple mediante ecuaciones encadenadas (MICE), utilizando una base de datos relacionada con glucosa y circunferencia abdominal. Este procedimiento permitirá tratar los valores faltantes y posteriormente explorar los resultados obtenidos.
+
+## 2. Importación y exploración inicial de los datos
+
+En esta sección se realizará la carga de la base de datos y la identificación de los valores faltantes presentes en las variables.
+
+```{r}
+# Cargar la base de datos
+datos <- read.csv("s14_glucosa_circun.csv")
+
+# Visualizar las primeras observaciones
+head(datos)
+
+# Dimensiones de la base de datos
+dim(datos)
+
+# Estructura de las variables
+str(datos)
+
+# Identificar valores faltantes
+colSums(is.na(datos))
+```
+
+```{r}
+# Cargar el paquete MICE
+library(mice)
+
+# Comprobar la versión instalada
+packageVersion("mice")
+```
+
+```{r}
+# Convertir variables categóricas en factores
+datos$sexo <- as.factor(datos$sexo)
+
+datos$sindrom_metabolico <- as.factor(datos$sindrom_metabolico)
+
+# Comprobar la estructura de las variables
+str(datos)
+```
+
+```{r}
+# Examinar los patrones de datos faltantes
+patrones <- md.pattern(datos)
+
+# Mostrar los patrones encontrados
+patrones
+```
+
+## 3. Identificación de patrones de datos faltantes
+
+Se realizó una exploración de los valores faltantes mediante la función `md.pattern()` del paquete MICE. Este procedimiento permitió identificar las variables que presentan datos incompletos y conocer la distribución de los patrones de ausencia en la base de datos.
+
+La exploración mediante la función md.pattern() identificó 43 valores faltantes en la base de datos. Estos se distribuyen en las variables síndrome metabólico (8), IMC (13) y glucosa (22).
+
+Asimismo, se identificaron 157 registros completos y 37 registros con al menos un dato faltante. Esta exploración permitió reconocer las variables que requieren imputación y conocer los patrones de ausencia presentes en la información.
+
+```{r}
+# Configurar los métodos de imputación
+metodos <- make.method(datos)
+
+# Revisar los métodos asignados
+metodos
+```
+
+```{r}
+# Definir los métodos de imputación
+metodos["imc"] <- "pmm"
+metodos["glucosa"] <- "pmm"
+metodos["sindrom_metabolico"] <- "logreg"
+
+# Mostrar la configuración final
+metodos
+```
+
+```{r}
+# Crear la matriz de predictores
+predictores <- make.predictorMatrix(datos)
+
+# Excluir el identificador de las predicciones
+predictores[, "id"] <- 0
+
+# Revisar la matriz
+predictores
+```
+
+## 4. Configuración de los métodos de imputación
+
+Se establecieron los métodos de imputación de acuerdo con el tipo de variable. Para IMC y glucosa se utilizó Predictive Mean Matching (PMM), mientras que para síndrome metabólico se seleccionó la regresión logística (logreg), debido a su naturaleza categórica binaria.
+
+Asimismo, se configuró una matriz de predictores para determinar las variables que participarían en la estimación, excluyendo el identificador de los pacientes.
+
+```{r}
+# Ejecutar la imputación múltiple con MICE
+set.seed(123)
+
+imputacion <- mice(
+  datos,
+  m = 5,
+  maxit = 10,
+  method = metodos,
+  predictorMatrix = predictores,
+  seed = 123,
+  printFlag = FALSE
+)
+
+# Mostrar los resultados de la imputación
+imputacion
+```
+
+```{r}
+# Revisar posibles problemas durante la imputación
+imputacion$loggedEvents
+```
+
+## 5. Ejecución de la imputación múltiple
+
+Se aplicó el método MICE mediante la función mice(), configurando cinco conjuntos de datos imputados y diez iteraciones. Para las variables IMC y glucosa se utilizó Predictive Mean Matching (PMM), mientras que para síndrome metabólico se empleó regresión logística.
+
+Se estableció una semilla aleatoria para garantizar la reproducibilidad del procedimiento. Finalmente, se revisaron los registros de eventos para identificar posibles advertencias o problemas durante la imputación.
+
+## 6. Resultados de la imputación
+
+La ejecución del método MICE generó cinco conjuntos de datos imputados mediante diez iteraciones. Se utilizaron los métodos PMM para las variables IMC y glucosa, y regresión logística para síndrome metabólico.
+
+El resultado fue un objeto de clase mids, propio del paquete MICE. Asimismo, la revisión de loggedEvents devolvió NULL, indicando que no se registraron eventos durante el proceso de imputación.
+
+```{r}
+
+# Obtener el primer conjunto de datos imputados
+datos_imputados <- complete(imputacion, 1)
+
+# Visualizar las primeras observaciones
+head(datos_imputados)
+
+# Comprobar las dimensiones
+dim(datos_imputados)
+
+# Verificar si existen valores faltantes
+colSums(is.na(datos_imputados))
+```
+
+```{r}
+
+# Comparar los valores originales e imputados
+
+summary(datos$imc)
+summary(datos_imputados$imc)
+
+summary(datos$glucosa)
+summary(datos_imputados$glucosa)
+
+# Frecuencias de síndrome metabólico
+table(datos$sindrom_metabolico, useNA = "always")
+
+table(datos_imputados$sindrom_metabolico)
+```
+
+```{r}
+
+# Gráfico de convergencia de las imputaciones
+plot(imputacion)
+```
+
+```{r}
+# Comparar las distribuciones de los datos
+densityplot(imputacion, ~ imc)
+
+densityplot(imputacion, ~ glucosa)
+```
+
+# B. Exploración de los datos imputados usando MICE
+
+## 7. Obtención y verificación de los datos imputados
+
+Se obtuvo el primer conjunto de datos imputados mediante la función complete(). Posteriormente, se verificaron sus dimensiones y se comprobó la presencia de valores faltantes para evaluar si el procedimiento permitió completar los registros incompletos.
+
+## 8. Comparación de los datos originales e imputados
+
+Se compararon las variables IMC, glucosa y síndrome metabólico antes y después de la imputación. Para ello, se utilizaron medidas descriptivas y tablas de frecuencias, permitiendo observar los cambios producidos por el procedimiento.
+
+## 9. Exploración gráfica de las imputaciones
+
+Se utilizaron gráficos de convergencia y distribución mediante las funciones plot() y densityplot() del paquete MICE. Estas visualizaciones permiten examinar el comportamiento de las imputaciones a lo largo de las iteraciones y comparar la distribución de los valores observados e imputados.
+
+
+```{r}
+# Visualizar los valores observados e imputados de IMC
+stripplot(imputacion, imc ~ .imp,
+          pch = 20,
+          main = "Valores observados e imputados de IMC")
+
+# Visualizar los valores observados e imputados de glucosa
+stripplot(imputacion, glucosa ~ .imp,
+          pch = 20,
+          main = "Valores observados e imputados de glucosa")
+```
+
+
+
+## 10. Evaluación de los valores imputados
+Se utilizaron gráficos de dispersión mediante la función stripplot() para visualizar los valores observados e imputados de las variables IMC y glucosa. Esta representación permitió examinar la distribución de los valores estimados en los cinco conjuntos de datos generados por MICE y evaluar si estos mantienen valores plausibles respecto a los datos originales.
+
+```{r}
+# Guardar el conjunto de datos imputado
+write.csv(datos_imputados,
+          "datos_imputados.csv",
+          row.names = FALSE)
+```
+
+
+#  C. Conclusiones
+
+La aplicación del método MICE permitió tratar los valores faltantes presentes en la base de datos de glucosa y circunferencia abdominal. Se identificaron 43 valores incompletos en las variables IMC, glucosa y síndrome metabólico.
+
+Se realizaron cinco imputaciones mediante diez iteraciones, utilizando Predictive Mean Matching para las variables numéricas y regresión logística para la variable categórica.
+
+Posteriormente, se exploraron los conjuntos de datos imputados mediante estadísticas descriptivas y representaciones gráficas, permitiendo examinar la distribución y el comportamiento de los valores estimados.
+
+Finalmente, el procedimiento permitió obtener conjuntos de datos completos para continuar con futuros análisis estadísticos, conservando las cinco imputaciones para considerar la incertidumbre asociada al proceso.

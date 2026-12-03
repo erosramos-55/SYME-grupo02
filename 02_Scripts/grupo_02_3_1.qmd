@@ -1,0 +1,141 @@
+---
+title: "Practica Calificada 03_01"
+author: " Grupo 02 
+  Chunga Paitan Grecia Belen  
+  Medina Hernández Lener Edu  
+  Amaro Mendoza Datni Any  
+  Ramos Usquiano Eros Mateo  
+  Laupa Ventura Breysson Jaren"
+format: html
+editor: visual
+---
+
+## 1. CARGA Y EXPLORACIÓN DE DATOS
+
+En esta sección se realizará la importación y exploración de la base de datos de pacientes con accidente cerebrovascular (ACV), con la finalidad de conocer su estructura, identificar sus variables y verificar la presencia de datos faltantes.
+
+```{r}
+# Importar la base de datos
+datos <- read.csv("s11_acv_data.csv")
+
+# Mostrar los primeros registros
+head(datos)
+
+# Conocer la estructura de las variables
+str(datos)
+
+# Obtener un resumen estadístico
+summary(datos)
+
+# Comprobar datos faltantes
+colSums(is.na(datos))
+
+# Contar pacientes según su estado
+table(datos$estado)
+```
+
+## 2. PREPARACIÓN DE LAS VARIABLES
+
+Para aplicar la regresión logística binaria, se transformará la variable estado en una variable numérica dicotómica, asignando el valor 0 a los pacientes vivos y 1 a los fallecidos. Asimismo, se prepararán las variables cualitativas para su incorporación al modelo estadístico.
+
+```{r}
+# Codificar el estado del paciente
+datos$estado_binario <- ifelse(datos$estado == "Fallecido", 1, 0)
+
+# Convertir variables cualitativas en factores
+datos$sexo <- as.factor(datos$sexo)
+datos$diabetes <- as.factor(datos$diabetes)
+datos$acv_tipo <- as.factor(datos$acv_tipo)
+datos$referido_desde <- as.factor(datos$referido_desde)
+
+# Comprobar la codificación
+table(datos$estado, datos$estado_binario)
+
+# Revisar las categorías de las variables
+table(datos$sexo)
+table(datos$diabetes)
+table(datos$acv_tipo)
+table(datos$referido_desde)
+```
+
+## 3. APLICACIÓN DEL MODELO DE REGRESIÓN LOGÍSTICA
+
+Se aplicará un modelo de regresión logística binaria con la finalidad de identificar la asociación entre las características clínicas y demográficas de los pacientes y la probabilidad de fallecimiento por accidente cerebrovascular. Se considerará como variable dependiente el estado del paciente, codificado como 0 (vivo) y 1 (fallecido).
+
+```{r}
+# Construcción del modelo de regresión logística
+modelo_logistico <- glm(
+  estado_binario ~ glasgow + p_sistolica + leuco +
+    sexo + diabetes + acv_tipo + referido_desde,
+  data = datos,
+  family = binomial(link = "logit")
+)
+
+# Mostrar los resultados del modelo
+summary(modelo_logistico)
+```
+
+## 4. CÁLCULO E INTERPRETACIÓN DE LOS ODDS RATIOS
+
+Para facilitar la interpretación de los coeficientes de la regresión logística, se calcularán los Odds Ratios (OR) y sus respectivos intervalos de confianza del 95 %. Estos valores permitirán evaluar la dirección y magnitud de la asociación entre las variables predictoras y la probabilidad de fallecimiento.
+
+```{r}
+# Calcular los Odds Ratios
+OR <- exp(coef(modelo_logistico))
+
+# Calcular los intervalos de confianza del 95 %
+IC <- exp(confint.default(modelo_logistico))
+
+# Presentar los resultados
+resultados_OR <- data.frame(
+  OR = OR,
+  Limite_inferior = IC[,1],
+  Limite_superior = IC[,2]
+)
+
+round(resultados_OR, 3)
+```
+
+## 5. EVALUACIÓN GLOBAL DEL MODELO
+
+Se evaluará el ajuste global del modelo de regresión logística mediante la comparación de la desviación del modelo nulo con la desviación del modelo ajustado. Esto permitirá determinar si las variables predictoras, consideradas en conjunto, mejoran significativamente la explicación del estado del paciente.
+
+```{r}
+# Calcular la diferencia entre las desviaciones
+diferencia_deviance <- modelo_logistico$null.deviance -
+  modelo_logistico$deviance
+
+# Calcular los grados de libertad
+diferencia_gl <- modelo_logistico$df.null -
+  modelo_logistico$df.residual
+
+# Calcular el valor p
+p_global <- pchisq(
+  diferencia_deviance,
+  df = diferencia_gl,
+  lower.tail = FALSE
+)
+
+# Mostrar los resultados
+c(
+  Diferencia_deviance = diferencia_deviance,
+  Grados_libertad = diferencia_gl,
+  Valor_p = p_global
+)
+```
+
+Interpretación: El puntaje de Glasgow presentó un OR aproximado de 0.732, lo que indica que por cada punto adicional en esta escala, las odds de fallecimiento disminuyen aproximadamente un 26.8 %, manteniendo constantes las demás variables. Asimismo, el ACV isquémico presentó un OR aproximado de 0.405, indicando menores odds de fallecimiento en comparación con el ACV hemorrágico. Ambas asociaciones fueron estadísticamente significativas, ya que sus intervalos de confianza del 95 % no incluyen el valor 1.
+
+
+## 6. CONCLUSIONES
+
+1.  El análisis de los 213 pacientes permitió identificar que el puntaje de Glasgow presenta una asociación estadísticamente significativa con el estado del paciente. A mayor puntaje de Glasgow, menores son las probabilidades relativas (odds) de fallecimiento.
+
+2.  El tipo de ACV también presentó una asociación significativa. Los pacientes con ACV isquémico mostraron menores odds de fallecimiento en comparación con aquellos que presentaron ACV hemorrágico.
+
+3.  La presión arterial sistólica, el recuento de leucocitos, el sexo, la diabetes y el lugar de procedencia no mostraron asociaciones estadísticamente significativas en el modelo.
+
+4.  La evaluación global demostró que el modelo de regresión logística es estadísticamente significativo (p menor que 0.001), por lo que las variables predictoras, consideradas en conjunto, aportan información para explicar el estado de los pacientes.
+
+## 7. LIMITACIONES DEL ANÁLISIS
+El análisis presenta algunas limitaciones. La cantidad de pacientes fallecidos es relativamente reducida en comparación con el número de variables incluidas en el modelo, lo que podría afectar la estabilidad de las estimaciones. Además, los resultados identifican asociaciones estadísticas y no permiten establecer relaciones de causalidad.

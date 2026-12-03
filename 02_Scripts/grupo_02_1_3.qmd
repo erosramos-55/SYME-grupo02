@@ -1,0 +1,139 @@
+title: "Practica Calificada 03"
+subtitle: "Análisis reproducible del conjunto de datos de autismo, limpieza avanzada y creación de la Tabla 1"
+author: |
+  **Grupo 02**  
+  Chunga Paitan Grecia Belen  
+  Medina Hernández Lener Edu  
+  Amaro Mendoza Datni Any  
+  Ramos Usquiano Eros Mateo  
+  Laupa Ventura Breysson Jaren
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: false
+    df-print: paged
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+# 1. Creación de proyecto en RStudio y gestión de paquetes
+
+## 1.1 Estructura del proyecto en RStudio
+
+Para garantizar la reproducibilidad completa del análisis estadístico, el desarrollo de la presente práctica se realiza dentro de un entorno de trabajo gestionado mediante un Proyecto de RStudio (`.Rproj`). Esta organización permite utilizar rutas relativas de acceso a datos, evitando dependencias de rutas absolutas locales del equipo de cómputo.
+
+La estructura del directorio de trabajo del proyecto es la siguiente:
+
+```text
+proyecto_autismo/
+├── proyecto_autismo.Rproj
+├── grupo_02_3.qmd
+├── autismo.csv
+├── autismo_limpio.csv
+└── autismo_limpio.xlsx
+1.2 Descarga y activación de paquetesPara llevar a cabo la importación, exploración, limpieza, transformación, resumen estadístico y la generación de tablas estandarizadas de publicación biomédica, se incorporan tres paquetes adicionales a los utilizados previamente (readr, dplyr, ggplot2):   janitor: Proporciona herramientas de limpieza acelerada para estandarizar nombres de variables y generar tablas de contingencia tabuladas.gtsummary: Facilita la creación de tablas descriptivas de resumen estratificado (Tabla 1) con formato epidemiológico y clínico.writexl: Permite la exportación eficiente de data frames procesados hacia archivos en formato Microsoft Excel.En caso de no contar con los paquetes instalados en la consola local de RStudio, se debe ejecutar el siguiente bloque de instalación una sola vez:Fragmento de código#| eval: false
+install.packages("readr")
+install.packages("dplyr")
+install.packages("ggplot2")
+install.packages("janitor")
+install.packages("gtsummary")
+install.packages("writexl")
+Una vez completada la instalación, se procede a cargar y activar las librerías necesarias dentro del documento Quarto:Fragmento de códigolibrary(readr)
+library(dplyr)
+library(ggplot2)
+library(janitor)
+library(gtsummary)
+library(writexl)
+1.3 Documentación de funciones adicionalesCon el fin de documentar metodológicamente el código empleado, se detalla el funcionamiento de tres funciones adicionales incorporadas en esta etapa del procesamiento:1. Función janitor::clean_names()La función clean_names() toma un conjunto de datos y estandariza los nombres de todas sus columnas a una sintaxis limpia y homogénea en formato snake_case. Su uso remueve espacios en blanco, signos de puntuación, caracteres especiales, acentos y convierte todos los caracteres a minúsculas, reduciendo el riesgo de errores sintácticos durante la manipulación de variables.2. Función gtsummary::tbl_summary()La función tbl_summary() calcula de forma automática estadísticos descriptivos (media, desviación estándar, mediana, rango intercuartílico, frecuencias y porcentajes) para variables cualitativas y cuantitativas. Permite estratificar los resultados en función de un grupo comparativo (argumento by) y aplicar etiquetado personalizado para la generación directa de la Tabla 1 de reporte clínico o investigación biomédica.3. Función dplyr::case_when()La función case_when() es una estructura condicional vectorizada que evalúa múltiples secuencias de reglas de tipo verdadero/falso. Resulta pertinente para la transformación de variables continuas en categorías ordinales o para el colapsado de categorías en grupos analíticos de mayor relevancia metodológica.2. Importación, limpieza, transformación y exportación de datos2.1 Importación del dataset asignadoEl archivo original autismo.csv se importa desde el directorio raíz del proyecto de RStudio utilizando la función read_csv() de la librería readr:   Fragmento de códigodatos_originales <- readr::read_csv("autismo.csv", show_col_types = FALSE)
+
+dim(datos_originales)
+El conjunto de datos original cuenta con r nrow(datos_originales) registros (filas) y r ncol(datos_originales) variables (columnas).   Para inspeccionar la estructura inicial y las primeras observaciones:   Fragmento de códigohead(datos_originales)
+Fragmento de códigostr(datos_originales)
+2.2 Limpieza de datos y transformaciónPara preservar la integridad del archivo original, se crea un nuevo objeto de trabajo denominado datos_limpios, sobre el cual se ejecutan secuencialmente los procedimientos de depuración, recodificación y transformación:   Estandarización de columnas: Aplicación de clean_names() para uniformizar nombres de variables.Tratamiento de valores indeterminados: Sustitución del símbolo "?" en la columna Edad por un valor faltante explícito (NA) mediante na_if(), seguido de la conversión del vector a tipo numérico (as.numeric()).   Conversión y etiquetado de factores: Recodificación de las variables categóricas Diagnostico_ASD y Genero en factores con niveles legibles.   Colapsado y categorización de variables: Creación de la nueva variable categórica grupo_edad dividiendo la muestra en dos rangos etarios analíticos mediante case_when().Fragmento de códigodatos_limpios <- datos_originales %>%
+  # Limpieza de nombres de columnas
+  clean_names() %>%
+  # Limpieza de la variable edad
+  mutate(
+    edad = na_if(edad, "?"),
+    edad = as.numeric(edad),
+    # Recodificación de variables cualitativas a factores
+    diagnostico_asd = factor(diagnostico_asd, levels = c("No", "Sí")),
+    genero = factor(genero, levels = c("m", "f"), labels = c("Masculino", "Femenino")),
+    # Colapsado / Categorización de la edad en rangos
+    grupo_edad = case_when(
+      edad < 6 ~ "Infancia temprana (<6 años)",
+      edad >= 6 ~ "Infancia tardía (>=6 años)",
+      TRUE ~ NA_character_
+    ),
+    grupo_edad = factor(grupo_edad)
+  )
+
+str(datos_limpios)
+Se comprueba el resumen estadístico de la variable edad depurada:   Fragmento de códigosummary(datos_limpios$edad)
+Tras la limpieza, se confirma la presencia de 4 valores indeterminados tratados como NA, manteniendo la totalidad de los registros para los análisis de las variables restantes.   2.3 Exportación del dataset procesadoCon la finalidad de permitir que el dataset transformado sea reutilizado por otros investigadores o programas estadísticos, se realiza la exportación del objeto datos_limpios en dos formatos estándar (.csv y .xlsx):Fragmento de código# Exportación en formato delimitado por comas (CSV)
+write_csv(datos_limpios, "autismo_limpio.csv")
+
+# Exportación en formato de hoja de cálculo Excel (XLSX)
+write_xlsx(datos_limpios, "autismo_limpio.xlsx")
+3. Resumen de datos y creación de la "Tabla 1"3.1 Procedimiento para resumir datosEl resumen de datos cuantitativos se lleva a cabo mediante la integración de funciones de agregación (mean(), sd(), median(), IQR()) dentro de la estructura summarise() de dplyr.Fragmento de código# Resumen descriptivo global de variables numéricas
+resumen_global <- datos_limpios %>%
+  summarise(
+    Edad_Media = mean(edad, na.rm = TRUE),
+    Edad_DesvEst = sd(edad, na.rm = TRUE),
+    Edad_Mediana = median(edad, na.rm = TRUE),
+    Resultado_Media = mean(resultado, na.rm = TRUE),
+    Resultado_DesvEst = sd(resultado, na.rm = TRUE),
+    Resultado_Mediana = median(resultado, na.rm = TRUE)
+  )
+
+resumen_global
+Asimismo, se genera la tabulación de frecuencias para las variables categóricas depuradas:Fragmento de código# Frecuencias cualitativas de diagnóstico según género
+datos_limpios %>%
+  count(genero, diagnostico_asd) %>%
+  mutate(porcentaje = round((n / sum(n)) * 100, 2))
+3.2 Creación de la "Tabla 1"En el ámbito biomédico y epidemiológico, la Tabla 1 describe las características demográficas y clínicas basales de la población estudiada, habitualmente estratificada por una variable de exposición o diagnóstico de interés.A continuación, se genera la Tabla 1 estratificada según la variable diagnostico_asd empleando el paquete gtsummary:Fragmento de códigotabla_1 <- datos_limpios %>%
+  select(edad, grupo_edad, genero, resultado, diagnostico_asd) %>%
+  tbl_summary(
+    by = diagnostico_asd,
+    label = list(
+      edad ~ "Edad (años)",
+      grupo_edad ~ "Grupo de edad",
+      genero ~ "Género",
+      resultado ~ "Puntaje del Test"
+    ),
+    statistic = list(
+      all_continuous() ~ "{mean} ({sd})",
+      all_categorical() ~ "{n} ({p}%)"
+    ),
+    digits = all_continuous() ~ 2,
+    missing_text = "Valores faltantes"
+  ) %>%
+  add_overall(last = FALSE, col_label = "**Total** (N = {N})") %>%
+  add_p(test = list(all_continuous() ~ "t.test", all_categorical() ~ "fisher.test")) %>%
+  bold_labels() %>%
+  modify_header(label ~ "**Característica**")
+
+tabla_1
+La tabla generada reporta las medias y desviaciones estándar para las variables continuas (edad y resultado), así como los conteos y porcentajes para las variables cualitativas (grupo_edad y genero), incluyendo la evaluación de significancia estadística mediante pruebas hipotéticas asociadas (t.test y fisher.test).4. Visualización exploratoria complementariaPara respaldar la interpretación de los datos resumidos en la Tabla 1, se presentan las distribuciones gráficas correspondientes.4.1 Distribución del Puntaje según Diagnóstico ASDFragmento de códigoggplot(datos_limpios, aes(x = diagnostico_asd, y = resultado, fill = diagnostico_asd)) +
+  geom_boxplot(alpha = 0.7) +
+  labs(
+    title = "Comparación de puntajes del test por Diagnóstico ASD",
+    x = "Diagnóstico ASD",
+    y = "Puntaje Obtenido",
+    fill = "Diagnóstico"
+  ) +
+  theme_minimal()
+4.2 Proporción de Género según DiagnósticoFragmento de códigoggplot(datos_limpios, aes(x = genero, fill = diagnostico_asd)) +
+  geom_bar(position = "fill") +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Proporción de Diagnóstico ASD según Género",
+    x = "Género",
+    y = "Porcentaje",
+    fill = "Diagnóstico ASD"
+  ) +
+  theme_minimal()
+5. Consideraciones éticas y metodológicasReproducibilidad y trazabilidad: El análisis fue diseñado en un entorno de Proyecto RStudio con rutas relativas, manteniendo el archivo de datos original intacto y documentando cada modificación en un script ejecutable Quarto.   Manejo de datos perdidos: Los valores indeterminados identificados con "?" en la variable edad se trataron rigurosamente como datos faltantes (NA), evitando imputaciones arbitrarias o distorsiones en el cálculo de estadísticos descriptivos.   Uso estrictamente académico: Todos los procedimientos e interpretaciones estadísticas desarrolladas en el presente documento tienen fines docentes y de investigación analítica, no constituyendo diagnósticos médicos individuales.   6. ConclusionesSe consolidó un flujo de análisis estadístico reproducible en RStudio mediante Quarto, cubriendo la importación, depuración, recodificación, resumen descriptivo y exportación de datos a formatos .csv y .xlsx.   La limpieza de la variable edad permitió identificar y convertir correctamente cuatro registros no válidos ("?") a NA, obteniendo una media poblacional depurada de 6.35 años.   La utilización de paquetes especializados como janitor, writexl y gtsummary optimizó el procesamiento del dataset, permitiendo elaborar la Tabla 1 con estándares de publicación científica y comparación estadística entre grupos.7. ReferenciasR Core Team. (2025). R: A language and environment for statistical computing. R Foundation for Statistical Computing.   Wickham, H., François, R., Henry, L., Müller, K., & Vaughan, D. (2023). dplyr: A Grammar of Data Manipulation. R package.   Wickham, H., Chang, W., Henry, L., Pedersen, T. L., Takahashi, K., Wilke, C., Woo, K., Yutani, H., & Dunnington, D. (2025). ggplot2: Create Elegant Data Visualisations Using the Grammar of Graphics. R package.   Sjoberg, D. D., Whiting, K., Curry, M., Lavery, J. A., & Larmarange, J. (2021). Reproducible Summary Tables with the gtsummary Package. The R Journal, 13(1), 570-580.Firke, S. (2023). janitor: Simple Tools for Examining and Cleaning Dirty Data. R package.

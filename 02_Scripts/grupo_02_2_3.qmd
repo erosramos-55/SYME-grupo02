@@ -1,0 +1,185 @@
+---
+title: "Practica Calificada 02_03"
+subtitle: "PC2 - Practica Calificada 3"
+author: |
+  **Grupo 02**  
+  Chunga Paitan Grecia Belen  
+  Medina Hernández Lener Edu  
+  Amaro Mendoza Datni Any  
+  Ramos Usquiano Eros Mateo  
+  Laupa Ventura Breysson Jaren
+format: html
+editor: visual
+---
+
+# 1. INTRODUCCIÓN
+
+El presente trabajo tiene como finalidad realizar un análisis estadístico de una base de datos relacionada con el asma. Se aplicarán pruebas de bondad de ajuste y métodos de regresión, con el propósito de analizar el comportamiento de las variables e interpretar los resultados obtenidos.
+
+# 2. IMPORTACIÓN Y EXPLORACIÓN DE DATOS
+
+```{r}
+# Importar la base de datos
+datos <- read.csv("s10_asma.csv", stringsAsFactors = FALSE)
+
+# Visualizar los primeros registros
+head(datos)
+
+# Conocer las dimensiones de la base de datos
+dim(datos)
+
+# Identificar las variables
+names(datos)
+
+# Examinar la estructura de los datos
+str(datos)
+```
+
+## 2.1. Descripción de las variables
+
+La base de datos está conformada por 120 observaciones y 4 variables. Se identificaron dos variables cualitativas (sexo e infecciones respiratorias recurrentes) y dos variables cuantitativas (puntuación GHQ-12 y número de episodios de asma).
+
+Esta clasificación permitirá seleccionar las pruebas estadísticas adecuadas para el análisis.
+
+## 2.2. Análisis descriptivo de los datos
+
+Se calcularán medidas estadísticas descriptivas para las variables cuantitativas y frecuencias para las variables cualitativas. Asimismo, se verificará la presencia de datos faltantes en la base de datos.
+
+```{r}
+# Resumen de las variables cuantitativas
+summary(datos$ghq12)
+summary(datos$episod_asma)
+
+# Frecuencia de las variables cualitativas
+table(datos$sexo)
+table(datos$infec_resp_recur)
+
+# Comprobar si existen datos faltantes
+colSums(is.na(datos))
+```
+
+## 2.3. Interpretación de los resultados descriptivos
+
+En la variable GHQ-12 se obtuvo una media de 16.34 puntos y una mediana de 19, con valores que oscilan entre 0 y 33. Por otro lado, el número de episodios de asma presentó una media de 2.46 y una mediana de 2, con un mínimo de 0 y un máximo de 9 episodios.
+
+Respecto a las variables cualitativas, se identificaron 67 participantes de sexo femenino (55.8 %) y 53 de sexo masculino (44.2 %). Asimismo, 69 participantes (57.5 %) presentaron infecciones respiratorias recurrentes, mientras que 51 (42.5 %) no las presentaron.
+
+Finalmente, no se encontraron datos faltantes en ninguna de las cuatro variables, por lo que se dispone de los 120 registros completos para continuar con el análisis estadístico.
+
+# 3. PRUEBAS DE BONDAD DE AJUSTE
+
+## 3.1. Prueba de normalidad de Shapiro-Wilk
+
+La prueba de Shapiro-Wilk permite determinar si los datos de una variable cuantitativa presentan una distribución normal. Para este análisis, se aplicará la prueba a las variables GHQ-12 y número de episodios de asma.
+
+Se plantean las siguientes hipótesis:
+
+- **Hipótesis nula (H₀):** Los datos siguen una distribución normal.
+- **Hipótesis alternativa (H₁):** Los datos no siguen una distribución normal.
+
+Se utilizará un nivel de significancia de 0.05.
+
+```{r}
+# Prueba de Shapiro-Wilk para GHQ-12
+shapiro.test(datos$ghq12)
+
+# Prueba de Shapiro-Wilk para episodios de asma
+shapiro.test(datos$episod_asma)
+```
+
+## 3.2. Interpretación de los resultados
+
+En la variable GHQ-12 se obtuvo un estadístico W de 0.93226 y un valor p de 0.00001334. Debido a que el valor p es menor que 0.05, se rechaza la hipótesis nula. Esto indica que existe evidencia estadística de que los datos no siguen una distribución normal.
+
+En la variable episodios de asma se obtuvo un estadístico W de 0.92246 y un valor p de 0.000003354. De igual manera, al ser menor que 0.05, se rechaza la hipótesis nula, indicando que los datos tampoco presentan una distribución normal.
+
+En conclusión, ambas variables cuantitativas presentan evidencia estadística de no normalidad según la prueba de Shapiro-Wilk. Estos resultados serán considerados al seleccionar e interpretar el método de regresión.
+
+# 4. APLICACIÓN DEL MÉTODO DE REGRESIÓN
+
+## 4.1. Regresión de Poisson
+
+La regresión de Poisson es un método estadístico utilizado para analizar variables que representan cantidades o frecuencias de eventos. En este trabajo se empleará para estudiar el número de episodios de asma, considerando como posibles variables explicativas la puntuación GHQ-12, el sexo y la presencia de infecciones respiratorias recurrentes.
+
+Este modelo permitirá evaluar si dichas variables se relacionan con la frecuencia de episodios de asma.
+
+```{r}
+# Calcular la media de los episodios de asma
+mean(datos$episod_asma)
+
+# Calcular la varianza de los episodios de asma
+var(datos$episod_asma)
+```
+
+## 4.2. Evaluación inicial de la dispersión
+
+La media del número de episodios de asma fue de 2.46, mientras que la varianza fue de 4.05. Se observa que la varianza es superior a la media, lo que sugiere una posible sobredispersión en los datos.
+
+Esta diferencia requiere una evaluación adicional mediante el modelo de regresión de Poisson, para determinar si el método resulta adecuado.
+
+```{r}
+# Convertir las variables cualitativas en factores
+datos$sexo <- as.factor(datos$sexo)
+datos$infec_resp_recur <- as.factor(datos$infec_resp_recur)
+
+# Construir el modelo de regresión de Poisson
+modelo_poisson <- glm(episod_asma ~ ghq12 + sexo + infec_resp_recur,
+                      family = poisson(link = "log"),
+                      data = datos)
+
+# Mostrar los resultados del modelo
+summary(modelo_poisson)
+```
+
+## 4.3. Interpretación de los resultados de la regresión de Poisson
+
+Los resultados muestran que la variable GHQ-12 presenta un coeficiente positivo de 0.049508 y un valor p de 3.29e-10, por lo que existe una asociación estadísticamente significativa con el número de episodios de asma.
+
+La variable sexo masculino presenta un coeficiente de -0.041905 y un valor p de 0.73222. Debido a que este valor es superior a 0.05, no se encuentra evidencia estadística suficiente para afirmar que exista una asociación entre el sexo y la frecuencia de episodios de asma.
+
+Por otro lado, la presencia de infecciones respiratorias recurrentes presenta un coeficiente positivo de 0.426431 y un valor p de 0.00528. Esto indica una asociación estadísticamente significativa con una mayor frecuencia de episodios de asma.
+
+En general, el modelo identifica asociaciones significativas para GHQ-12 y las infecciones respiratorias recurrentes, mientras que el sexo no presenta significancia estadística. Estos resultados representan asociaciones y no necesariamente relaciones de causa y efecto.
+
+```{r}
+# Evaluar la dispersión del modelo de Poisson
+dispersion <- sum(residuals(modelo_poisson, type = "pearson")^2) /
+              df.residual(modelo_poisson)
+
+dispersion
+```
+
+## 4.4. Evaluación de la dispersión del modelo
+
+Se obtuvo un factor de dispersión de Pearson de 1.061166. Este valor se encuentra próximo a 1, lo que indica que la variabilidad de los datos es compatible con la esperada por el modelo de Poisson.
+
+Por lo tanto, no se observan indicios importantes de sobredispersión en el modelo ajustado. En consecuencia, se considera razonable continuar utilizando la regresión de Poisson para este análisis.
+
+```{r}
+# Obtener las razones de frecuencia del modelo
+exp(coef(modelo_poisson))
+```
+
+## 4.5. Interpretación de las razones de frecuencia
+
+Al transformar los coeficientes del modelo mediante la función exponencial, se obtuvieron las siguientes razones de frecuencia:
+
+- **GHQ-12 (1.0508):** por cada punto adicional en la puntuación GHQ-12, la frecuencia esperada de episodios de asma aumenta aproximadamente un 5.1 %, manteniendo constantes las demás variables.
+- **Sexo masculino (0.9590):** la frecuencia esperada es aproximadamente un 4.1 % menor respecto al sexo femenino. Sin embargo, esta diferencia no es estadísticamente significativa.
+- **Infecciones respiratorias recurrentes (1.5318):** los participantes que presentan estas infecciones tienen una frecuencia esperada de episodios de asma aproximadamente un 53.2 % mayor que quienes no las presentan.
+
+En conclusión, GHQ-12 y las infecciones respiratorias recurrentes presentan asociaciones positivas con la frecuencia de episodios de asma. El sexo no mostró una asociación estadísticamente significativa.
+
+# 5. CONCLUSIONES
+
+1.  La base de datos estuvo conformada por 120 participantes y cuatro variables, de las cuales dos fueron cualitativas y dos cuantitativas. No se identificaron datos faltantes, por lo que se trabajó con registros completos.
+
+2.  Mediante la prueba de Shapiro-Wilk se determinó que las variables GHQ-12 y número de episodios de asma no presentan una distribución normal, debido a que sus valores p fueron inferiores a 0.05.
+
+3.  Se aplicó un modelo de regresión de Poisson para analizar la relación entre el número de episodios de asma, la puntuación GHQ-12, el sexo y la presencia de infecciones respiratorias recurrentes.
+
+4.  Los resultados mostraron asociaciones estadísticamente significativas entre GHQ-12 y los episodios de asma, así como entre las infecciones respiratorias recurrentes y la frecuencia de dichos episodios. En cambio, el sexo no presentó una asociación estadísticamente significativa.
+
+5.  La evaluación de dispersión de Pearson obtuvo un valor de 1.061166, cercano a 1, por lo que no se encontraron indicios importantes de sobredispersión en el modelo ajustado.
+
+En general, el análisis permitió aplicar e interpretar pruebas de bondad de ajuste y un método de regresión, identificando asociaciones estadísticas entre las variables estudiadas.
