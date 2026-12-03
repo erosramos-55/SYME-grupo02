@@ -1,0 +1,371 @@
+---
+title: "Practica Calificada 01"
+subtitle: "Análisis reproducible del conjunto de datos de autismo"
+author: |
+  **Grupo 02**  
+  Chunga Paitan Grecia Belen  
+  Medina Hernández Lener Edu  
+  Amaro Mendoza Datni Any  
+  Ramos Usquiano Eros Mateo  
+  Laupa Ventura Breysson Jaren
+format:
+  html:
+    toc: true
+    code-fold: false
+    df-print: paged
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+# 1. Introducción
+
+El presente trabajo documenta un análisis reproducible del conjunto de datos
+asignado, denominado `autismo.csv`. El objetivo es mostrar el proceso de
+importación, exploración, limpieza y recodificación de variables, además del
+cálculo e interpretación de estadísticos descriptivos pertinentes.
+
+El análisis se realiza mediante **R** y **Quarto**. Se conserva el archivo
+original sin modificar y las transformaciones se realizan sobre un objeto de
+trabajo, de manera que otra persona pueda ejecutar nuevamente el documento y
+obtener los resultados a partir del mismo archivo.
+
+# 2. Paquetes utilizados
+
+Se emplean tres paquetes adicionales:
+
+- **readr**: importación de archivos CSV.
+- **dplyr**: manipulación, limpieza y transformación de datos.
+- **ggplot2**: elaboración de gráficos.
+
+Si los paquetes no están instalados, ejecutar una sola vez en la consola de
+RStudio:
+
+```{r}
+install.packages("readr")
+install.packages("dplyr")
+install.packages("ggplot2")
+```
+
+Una vez instalados, se activan en el documento mediante:
+
+```{r}
+library(readr)
+library(dplyr)
+library(ggplot2)
+```
+
+# 3. Importación de los datos
+
+El archivo `autismo.csv` se encuentra dentro de la misma carpeta que este
+documento Quarto. Esto permite que el análisis sea reproducible sin depender
+de una ruta específica del computador.
+
+```{r}
+datos_originales <- readr::read_csv("autismo.csv", show_col_types = FALSE)
+
+dim(datos_originales)
+```
+
+El conjunto de datos contiene `r nrow(datos_originales)` registros y
+`r ncol(datos_originales)` variables.
+
+Para observar las primeras filas:
+
+```{r}
+head(datos_originales)
+```
+
+Para conocer la estructura de las variables:
+
+```{r}
+str(datos_originales)
+```
+
+# 4. Exploración inicial
+
+Antes de modificar los datos, se revisan los valores faltantes y las
+categorías presentes en las principales variables.
+
+## 4.1 Valores faltantes
+
+```{r}
+colSums(is.na(datos_originales))
+```
+
+Aunque no aparecen valores `NA` en la importación, la revisión permite
+identificar que algunas variables utilizan símbolos o categorías que deben
+tratarse durante la limpieza.
+
+## 4.2 Revisión de la variable Edad
+
+```{r}
+table(datos_originales$Edad, useNA = "ifany")
+```
+
+Se observa que la variable `Edad` contiene cuatro registros con el símbolo
+`"?"`. Este valor no representa una edad válida, por lo que se recodificará
+como dato faltante (`NA`) y posteriormente se convertirá la variable a
+formato numérico.
+
+# 5. Limpieza y recodificación
+
+Para preservar la base original, se crea una copia denominada `datos`.
+
+```{r}
+datos <- datos_originales
+```
+
+## 5.1 Limpieza de la edad
+
+Se reemplaza `"?"` por `NA` y se convierte `Edad` a una variable numérica.
+
+```{r}
+datos <- datos %>%
+  mutate(
+    Edad = na_if(Edad, "?"),
+    Edad = as.numeric(Edad)
+  )
+```
+
+Comprobamos el resultado:
+
+```{r}
+summary(datos$Edad)
+```
+
+Después de la limpieza, existen cuatro edades faltantes. Estos registros no
+se eliminan de toda la base, porque todavía contienen información válida en
+otras variables. Para los cálculos que necesitan edad se utilizará
+`na.rm = TRUE`.
+
+## 5.2 Recodificación de variables categóricas
+
+Para facilitar la interpretación de los resultados, se recodifica
+`Diagnostico_ASD` como una variable categórica ordenada con las categorías
+`No` y `Sí`.
+
+```{r}
+datos <- datos %>%
+  mutate(
+    Diagnostico_ASD = factor(
+      Diagnostico_ASD,
+      levels = c("No", "Sí")
+    )
+  )
+```
+
+También se convierte `Genero` en factor:
+
+```{r}
+datos <- datos %>%
+  mutate(
+    Genero = factor(Genero)
+  )
+```
+
+Se verifica la estructura final:
+
+```{r}
+str(datos)
+```
+
+# 6. Funciones utilizadas
+
+En esta sección se documentan tres funciones de R utilizadas para resumir y
+analizar el conjunto de datos.
+
+## Función 1: `summary()`
+
+La función `summary()` genera un resumen descriptivo de una variable o de
+todo el conjunto de datos. En variables numéricas permite observar valores
+como mínimo, máximo, mediana y media; en variables categóricas muestra la
+frecuencia de sus categorías.
+
+```{r}
+summary(datos$Resultado)
+```
+
+En este conjunto de datos, `Resultado` presenta valores entre 0 y 10. La
+media es aproximadamente 6.24 y la mediana es 6. Esto indica que el centro
+de la distribución se encuentra alrededor de seis puntos.
+
+## Función 2: `table()`
+
+La función `table()` permite obtener las frecuencias de las categorías de
+una variable.
+
+```{r}
+table(datos$Diagnostico_ASD)
+```
+
+En la base se encuentran 151 registros con diagnóstico ASD igual a `No` y
+141 con diagnóstico ASD igual a `Sí`. Esta función resulta pertinente porque
+la variable es categórica.
+
+También puede utilizarse para comparar género y diagnóstico:
+
+```{r}
+table(datos$Genero, datos$Diagnostico_ASD)
+```
+
+## Función 3: `mean()`
+
+La función `mean()` calcula la media aritmética de una variable numérica.
+
+```{r}
+mean(datos$Edad, na.rm = TRUE)
+```
+
+El promedio de edad, considerando los 288 registros con edad válida, es
+aproximadamente **6.35 años**. El argumento `na.rm = TRUE` evita que los
+cuatro valores faltantes impidan realizar el cálculo.
+
+# 7. Estadísticos de resumen
+
+## 7.1 Edad
+
+Se calculan medidas de tendencia central y dispersión:
+
+```{r}
+media_edad <- mean(datos$Edad, na.rm = TRUE)
+mediana_edad <- median(datos$Edad, na.rm = TRUE)
+desv_edad <- sd(datos$Edad, na.rm = TRUE)
+min_edad <- min(datos$Edad, na.rm = TRUE)
+max_edad <- max(datos$Edad, na.rm = TRUE)
+
+c(
+  Media = media_edad,
+  Mediana = mediana_edad,
+  Desviacion_estandar = desv_edad,
+  Minimo = min_edad,
+  Maximo = max_edad
+)
+```
+
+La edad válida presenta una media de aproximadamente **6.35 años**, una
+mediana de **6 años** y una desviación estándar de aproximadamente **2.37
+años**. Las edades válidas van de **4 a 11 años**.
+
+La cercanía entre la media y la mediana indica que ambas medidas representan
+de manera relativamente similar el centro de los datos. La desviación
+estándar muestra que existe variabilidad entre las edades observadas.
+
+## 7.2 Resultado de la prueba
+
+```{r}
+media_resultado <- mean(datos$Resultado, na.rm = TRUE)
+mediana_resultado <- median(datos$Resultado, na.rm = TRUE)
+desv_resultado <- sd(datos$Resultado, na.rm = TRUE)
+
+c(
+  Media = media_resultado,
+  Mediana = mediana_resultado,
+  Desviacion_estandar = desv_resultado,
+  Minimo = min(datos$Resultado, na.rm = TRUE),
+  Maximo = max(datos$Resultado, na.rm = TRUE)
+)
+```
+
+El resultado de la prueba tiene una media aproximada de **6.24 puntos**, una
+mediana de **6 puntos** y una desviación estándar de aproximadamente **2.28
+puntos**. Los resultados observados se encuentran entre **0 y 10**.
+
+Estos valores describen estadísticamente la distribución de los resultados
+de la muestra analizada. No deben interpretarse por sí solos como un
+diagnóstico clínico.
+
+# 8. Visualización
+
+## 8.1 Distribución del resultado
+
+```{r}
+ggplot(datos, aes(x = Resultado)) +
+  geom_histogram(binwidth = 1, boundary = -0.5) +
+  labs(
+    title = "Distribución del resultado de la prueba",
+    x = "Resultado",
+    y = "Frecuencia"
+  )
+```
+
+El gráfico permite observar cómo se distribuyen los puntajes obtenidos por
+los participantes.
+
+## 8.2 Distribución de edades
+
+```{r}
+ggplot(datos, aes(x = Edad)) +
+  geom_histogram(binwidth = 1, boundary = 0.5) +
+  labs(
+    title = "Distribución de edades",
+    x = "Edad (años)",
+    y = "Frecuencia"
+  )
+```
+
+La visualización permite identificar la frecuencia de participantes en cada
+edad válida.
+
+## 8.3 Diagnóstico ASD
+
+```{r}
+ggplot(datos, aes(x = Diagnostico_ASD)) +
+  geom_bar() +
+  labs(
+    title = "Distribución del diagnóstico ASD",
+    x = "Diagnóstico ASD",
+    y = "Frecuencia"
+  )
+```
+
+La gráfica muestra que las dos categorías del diagnóstico están presentes
+en cantidades relativamente cercanas dentro del conjunto analizado.
+
+# 9. Consideraciones éticas y metodológicas
+
+El conjunto de datos se analiza únicamente con fines académicos. No se
+realizan afirmaciones clínicas individuales a partir de los resultados
+estadísticos.
+
+Las decisiones de limpieza se documentan explícitamente: el símbolo `"?"`
+en la variable `Edad` se considera un dato desconocido y se convierte en
+`NA`, en lugar de asignarle arbitrariamente un valor. Asimismo, el archivo
+original se mantiene sin modificaciones y las transformaciones se realizan
+sobre una copia de los datos.
+
+Las interpretaciones se limitan a los registros disponibles en el conjunto
+de datos y no deben generalizarse a toda la población sin un diseño
+estadístico que lo permita.
+
+# 10. Conclusiones
+
+El análisis permitió importar de forma reproducible el conjunto de datos
+`autismo.csv`, revisar su estructura, identificar valores que requerían
+tratamiento y documentar procesos de limpieza y recodificación.
+
+La principal limpieza realizada correspondió a la variable `Edad`, donde
+cuatro registros presentaban el símbolo `"?"`. Estos valores fueron
+recodificados como faltantes y la variable fue convertida a formato
+numérico.
+
+Entre los estadísticos obtenidos, la edad presentó una media aproximada de
+6.35 años y una mediana de 6 años, mientras que el resultado de la prueba
+presentó una media aproximada de 6.24 puntos y una mediana de 6 puntos.
+
+Finalmente, el uso de funciones como `summary()`, `table()` y `mean()`,
+junto con los paquetes `readr`, `dplyr` y `ggplot2`, permitió documentar un
+flujo de análisis ordenado, reproducible y ejecutable en RStudio.
+
+# 11. Referencias
+
+- R Core Team. (2025). *R: A language and environment for statistical
+  computing*. R Foundation for Statistical Computing.
+- Wickham, H., François, R., Henry, L., Müller, K., & Vaughan, D. (2023).
+  *dplyr: A Grammar of Data Manipulation*. R package.
+- Wickham, H., Chang, W., Henry, L., Pedersen, T. L., Takahashi, K., Wilke,
+  C., Woo, K., Yutani, H., & Dunnington, D. (2025). *ggplot2: Create
+  Elegant Data Visualisations Using the Grammar of Graphics*. R package.
+- Wickham, H., Hester, J., & Bryan, J. (2024). *readr: Read Rectangular
+  Text Data*. R package.
